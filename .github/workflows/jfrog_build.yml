@@ -14,6 +14,8 @@ permissions:
   contents: write         # for creating fixing pull requests and pushing changes
   pull-requests: write    # for creating pull requests to fix vulnerabilities
   security-events: write  # for uploading SARIF results to GitHub Code Scanning
+  attestations: write     # for storing the SLSA build provenance attestation in GitHub
+  artifact-metadata: write # for linking the attestation to the artifact
   
 jobs:
   build:
@@ -65,6 +67,21 @@ jobs:
           jf rt build-collect-env
           jf rt build-add-git
           jf rt build-publish
+
+      - name: Compute provenance subject (jar path in Artifactory + sha256)
+        id: subject
+        run: |
+          JAR=$(ls target/webgoat-*.jar | grep -v '\.original$' | head -n 1)
+          VERSION=$(mvn -q -DforceStdout help:evaluate -Dexpression=project.version)
+          echo "Jar: ${JAR}  Version: ${VERSION}"
+          echo "name=webgoat-libs-snapshot/org/owasp/webgoat/webgoat/${VERSION}/$(basename "$JAR")" >> "$GITHUB_OUTPUT"
+          echo "digest=sha256:$(sha256sum "$JAR" | awk '{print $1}')" >> "$GITHUB_OUTPUT"
+
+      - name: Attest build provenance (SLSA)
+        uses: actions/attest-build-provenance@v3
+        with:
+          subject-name: ${{ steps.subject.outputs.name }}
+          subject-digest: ${{ steps.subject.outputs.digest }}
 
       - name: Create Build Evidence
         env:
