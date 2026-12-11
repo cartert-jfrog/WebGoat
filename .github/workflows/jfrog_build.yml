@@ -14,6 +14,8 @@ permissions:
   contents: write         # for creating fixing pull requests and pushing changes
   pull-requests: write    # for creating pull requests to fix vulnerabilities
   security-events: write  # for uploading SARIF results to GitHub Code Scanning
+  attestations: write     # for storing the SLSA build provenance attestation in GitHub
+  artifact-metadata: write # for linking the attestation to the artifact
   
 jobs:
   build:
@@ -65,6 +67,32 @@ jobs:
           jf rt build-collect-env
           jf rt build-add-git
           jf rt build-publish
+
+      - name: Compute provenance subject (Artifactory path + sha256)
+        id: subject
+        run: |
+          JAR=$(ls target/webgoat-*.jar | grep -v '\.original$' | head -n 1)
+          SHA256=$(sha256sum "$JAR" | awk '{print $1}')
+          echo "Jar: ${JAR}  sha256: ${SHA256}"
+          # Snapshots are stored with timestamped names in the local repo, so look
+          # up the real Artifactory path by checksum instead of guessing it.
+          for i in 1 2 3 4 5; do
+            URI=$(jf rt curl -s -XGET "/api/search/checksum?sha256=${SHA256}&repos=webgoat-libs-snapshot-local" \
+              | jq -r '.results[0].uri // empty')
+            [ -n "$URI" ] && break
+            echo "Jar not indexed yet, retrying ($i)..."; sleep 5
+          done
+          [ -n "$URI" ] || { echo "::error::Jar with sha256 ${SHA256} not found in webgoat-libs-snapshot-local"; exit 1; }
+          NAME="${URI#*/api/storage/}"
+          echo "Subject: ${NAME}"
+          echo "name=${NAME}" >> "$GITHUB_OUTPUT"
+          echo "digest=sha256:${SHA256}" >> "$GITHUB_OUTPUT"
+
+      - name: Attest build provenance (SLSA)
+        uses: actions/attest-build-provenance@v3
+        with:
+          subject-name: ${{ steps.subject.outputs.name }}
+          subject-digest: ${{ steps.subject.outputs.digest }}
 
       - name: Create Build Evidence
         env:
