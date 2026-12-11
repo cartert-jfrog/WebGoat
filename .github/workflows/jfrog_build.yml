@@ -2,6 +2,9 @@ name: Jfrog Build & Scan
 
 on:
   workflow_dispatch: # The repository will be scanned on demand
+  schedule:
+    - cron: '0 6 * * 2'              # Tuesdays at 6:00 AM
+      timezone: 'America/Los_Angeles' # Pacific time, DST handled automatically
   push:
     branches:
       - main
