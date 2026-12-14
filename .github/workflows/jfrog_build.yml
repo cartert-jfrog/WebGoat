@@ -97,6 +97,25 @@ jobs:
           subject-name: ${{ steps.subject.outputs.name }}
           subject-digest: ${{ steps.subject.outputs.digest }}
 
+      - name: Generate CycloneDX SBOM
+        run: jf mvn -B org.cyclonedx:cyclonedx-maven-plugin:2.9.1:makeBom -DoutputFormat=json -DoutputName=bom -DskipTests
+
+      - name: Create SBOM Evidence (CycloneDX)
+        env:
+          PRIVATE_KEY: ${{ secrets.PRIVATE_KEY }}
+          SUBJECT_PATH: ${{ steps.subject.outputs.name }}
+          SUBJECT_DIGEST: ${{ steps.subject.outputs.digest }}
+        run: |
+          ls -l target/bom.json
+          jf evd create \
+            --project="$JFROG_CLI_BUILD_PROJECT" \
+            --subject-repo-path="$SUBJECT_PATH" \
+            --subject-sha256="${SUBJECT_DIGEST#sha256:}" \
+            --predicate=./target/bom.json \
+            --predicate-type=https://cyclonedx.org/bom \
+            --key="$PRIVATE_KEY" \
+            --key-alias=webgoat-cicd-evidence
+
       - name: Create Build Evidence
         env:
           ACTOR: ${{ github.actor }}
