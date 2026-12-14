@@ -98,7 +98,7 @@ jobs:
           subject-digest: ${{ steps.subject.outputs.digest }}
 
       - name: Generate CycloneDX SBOM
-        run: jf mvn -B cyclonedx:makeBom -DoutputFormat=json -DoutputName=bom -DskipTests
+        run: env -u JFROG_CLI_BUILD_NAME -u JFROG_CLI_BUILD_NUMBER -u JFROG_CLI_BUILD_PROJECT jf mvn -B cyclonedx:makeBom -DoutputFormat=json -DoutputName=bom -DskipTests
 
       - name: Create SBOM Evidence (CycloneDX)
         env:
