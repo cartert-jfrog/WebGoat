@@ -98,7 +98,7 @@ jobs:
           subject-digest: ${{ steps.subject.outputs.digest }}
 
       - name: Generate CycloneDX SBOM
-        run: jf mvn -B org.cyclonedx:cyclonedx-maven-plugin:2.9.3:makeBom -DoutputFormat=json -DoutputName=bom -DskipTests
+        run: jf mvn -B cyclonedx:makeBom -DoutputFormat=json -DoutputName=bom -DskipTests
 
       - name: Create SBOM Evidence (CycloneDX)
         env:
