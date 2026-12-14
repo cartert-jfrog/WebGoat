@@ -125,7 +125,7 @@ jobs:
           # Build-info env vars are unset so the scan never touches the published build info.
           env -u JFROG_CLI_BUILD_NAME -u JFROG_CLI_BUILD_NUMBER -u JFROG_CLI_BUILD_PROJECT \
             jf audit --mvn --use-wrapper=false --sca --sast --secrets \
-              --project="$JF_SCAN_PROJECT" --format=sarif --fail=false \
+              --project="$JF_SCAN_PROJECT" --vuln --format=sarif --fail=false \
               > audit-results/audit.sarif
           ls -l audit-results/audit.sarif
           jq '[.runs[].results[]?] | length' audit-results/audit.sarif | sed 's/^/SARIF results: /'
