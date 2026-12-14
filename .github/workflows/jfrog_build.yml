@@ -116,6 +116,35 @@ jobs:
             --key="$PRIVATE_KEY" \
             --key-alias=webgoat-cicd-evidence
 
+      - name: JFrog Advanced Security scan (SCA, SAST, Secrets)
+        env:
+          JF_SCAN_PROJECT: ${{ vars.JF_PROJECT }}
+        run: |
+          mkdir -p audit-results
+          # --fail=false: findings are recorded as evidence, they do not fail the build.
+          # Build-info env vars are unset so the scan never touches the published build info.
+          env -u JFROG_CLI_BUILD_NAME -u JFROG_CLI_BUILD_NUMBER -u JFROG_CLI_BUILD_PROJECT \
+            jf audit --mvn --use-wrapper=false --sca --sast --secrets \
+              --project="$JF_SCAN_PROJECT" --format=sarif --fail=false \
+              > audit-results/audit.sarif
+          ls -l audit-results/audit.sarif
+          jq '[.runs[].results[]?] | length' audit-results/audit.sarif | sed 's/^/SARIF results: /'
+
+      - name: Create Advanced Security Evidence (SARIF)
+        env:
+          PRIVATE_KEY: ${{ secrets.PRIVATE_KEY }}
+          SUBJECT_PATH: ${{ steps.subject.outputs.name }}
+          SUBJECT_DIGEST: ${{ steps.subject.outputs.digest }}
+        run: |
+          jf evd create \
+            --project="$JFROG_CLI_BUILD_PROJECT" \
+            --subject-repo-path="$SUBJECT_PATH" \
+            --subject-sha256="${SUBJECT_DIGEST#sha256:}" \
+            --predicate=./audit-results/audit.sarif \
+            --predicate-type=https://docs.oasis-open.org/sarif/sarif/2.1.0 \
+            --key="$PRIVATE_KEY" \
+            --key-alias=webgoat-cicd-evidence
+
       - name: Create Build Evidence
         env:
           ACTOR: ${{ github.actor }}
