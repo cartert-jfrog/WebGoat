@@ -145,6 +145,33 @@ jobs:
             --key="$PRIVATE_KEY" \
             --key-alias=webgoat-cicd-evidence
 
+      - name: Run tests (failures are recorded, they do not fail the build)
+        run: |
+          # -Dmaven.test.failure.ignore=true: failing tests are reported but Maven exits 0.
+          # A compile error or a dependency problem still fails this step.
+          # Build-info env vars are unset so this never touches the published build info.
+          env -u JFROG_CLI_BUILD_NAME -u JFROG_CLI_BUILD_NUMBER -u JFROG_CLI_BUILD_PROJECT \
+            jf mvn -B test -Dmaven.test.failure.ignore=true
+
+      - name: Summarize test results
+        run: python3 .github/scripts/test_results_summary.py target/surefire-reports test-results.json test-results.md
+
+      - name: Create Test Results Evidence
+        env:
+          PRIVATE_KEY: ${{ secrets.PRIVATE_KEY }}
+          SUBJECT_PATH: ${{ steps.subject.outputs.name }}
+          SUBJECT_DIGEST: ${{ steps.subject.outputs.digest }}
+        run: |
+          jf evd create \
+            --project="$JFROG_CLI_BUILD_PROJECT" \
+            --subject-repo-path="$SUBJECT_PATH" \
+            --subject-sha256="${SUBJECT_DIGEST#sha256:}" \
+            --predicate=./test-results.json \
+            --predicate-type=https://jfrog.com/evidence/test-results/v1 \
+            --markdown=./test-results.md \
+            --key="$PRIVATE_KEY" \
+            --key-alias=webgoat-cicd-evidence
+
       - name: Create Build Evidence
         env:
           ACTOR: ${{ github.actor }}
