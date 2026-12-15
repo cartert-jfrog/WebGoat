@@ -3,8 +3,8 @@ name: Schedule trigger test (temporary)
 on:
   workflow_dispatch:
   schedule:
-    - cron: '45 15 * * 2'   # A: plain UTC, no timezone key (15:45 UTC)
-    - cron: '50 7 * * 2'    # B: with timezone key (7:50 AM Pacific)
+    - cron: '30 16 * * 2'   # A: plain UTC, no timezone key (16:30 UTC)
+    - cron: '35 8 * * 2'    # B: with timezone key (8:35 AM Pacific)
       timezone: 'America/Los_Angeles'
 
 jobs:
